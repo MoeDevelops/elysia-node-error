@@ -1,0 +1,18 @@
+FROM node:24 AS installer
+WORKDIR /app
+
+COPY . .
+RUN npm ci
+
+FROM oven/bun:1 AS builder
+WORKDIR /app
+
+COPY --from=installer /app .
+RUN bun run build:bun 
+
+FROM node:24
+WORKDIR /app
+
+COPY --from=builder /app/build/bun.js .
+
+ENTRYPOINT [ "node", "bun.js" ]

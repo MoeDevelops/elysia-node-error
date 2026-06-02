@@ -1,0 +1,12 @@
+FROM node:24 AS builder
+WORKDIR /app
+
+COPY . .
+RUN npm ci && npm run build:esbuild
+
+FROM node:24
+WORKDIR /app
+
+COPY --from=builder /app/build/esbuild.js .
+
+ENTRYPOINT [ "node", "esbuild.js" ]

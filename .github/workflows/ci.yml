@@ -1,0 +1,36 @@
+name: CI
+on: [push, pull_request]
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        dockerfile:
+          - Dockerfile.bun
+          - Dockerfile.rolldown
+          - Dockerfile.esbuild
+      fail-fast: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build ${{ matrix.dockerfile }}
+        run: docker build -t app -f ${{ matrix.dockerfile }} .
+
+      - name: Run and verify 10s uptime
+        run: |
+          docker run -d --name app app
+          sleep 10
+          STATUS=$(docker inspect --format='{{.State.Status}}' app)
+          case "$STATUS" in
+            running)
+              echo "PASS: Container still running after 10s"
+              docker kill app >/dev/null 2>&1
+              ;;
+            *)
+              EXIT_CODE=$(docker inspect --format='{{.State.ExitCode}}' app)
+              echo "FAIL: Container exited within 10s with status $STATUS (exit code $EXIT_CODE)"
+              docker logs app
+              exit 1
+              ;;
+          esac
